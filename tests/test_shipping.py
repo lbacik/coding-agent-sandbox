@@ -19,8 +19,18 @@ def test_large_order_ships_free() -> None:
     assert shipping_cents(7500, 3000) == 0
 
 
+def test_free_shipping_starts_at_the_threshold() -> None:
+    assert shipping_cents(4999, 1000) == 499
+    assert shipping_cents(5000, 1000) == 0
+
+
+def test_express_adds_to_the_standard_price() -> None:
+    assert shipping_cents(2000, 1000, express=True) == 1499
+
+
 def test_express_is_never_free() -> None:
-    assert shipping_cents(7500, 1000, express=True) == 1499
+    assert shipping_cents(5000, 1000, express=True) == 1000
+    assert shipping_cents(7500, 3000, express=True) == 1000
 
 
 def test_refuses_a_negative_total() -> None:

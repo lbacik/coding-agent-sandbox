@@ -16,10 +16,8 @@ def shipping_cents(total_cents: int, weight_grams: int, express: bool = False) -
 
     extra_grams = max(0, weight_grams - INCLUDED_GRAMS)
     steps = (extra_grams + STEP_GRAMS - 1) // STEP_GRAMS
-    cost = BASE_CENTS + steps * STEP_CENTS
+    standard = BASE_CENTS + steps * STEP_CENTS
+    if total_cents >= FREE_FROM_CENTS:
+        standard = 0
 
-    if express:
-        return cost + EXPRESS_CENTS
-    if total_cents > FREE_FROM_CENTS:
-        return 0
-    return cost
+    return standard + EXPRESS_CENTS if express else standard
