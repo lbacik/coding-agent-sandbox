@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+
+def _is_whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _format_cents(cents: int) -> str:
+    return f"{cents // 100}.{cents % 100:02d}"
+
+
+@dataclass(frozen=True)
+class LineItem:
+    name: str
+    quantity: int
+    unit_cents: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("name must not be empty or whitespace-only")
+        if not _is_whole(self.quantity) or self.quantity < 1:
+            raise ValueError("quantity must be a whole number of at least 1")
+        if not _is_whole(self.unit_cents) or self.unit_cents < 0:
+            raise ValueError("unit_cents must be a whole number of at least 0")
+
+    @property
+    def line_total_cents(self) -> int:
+        return self.quantity * self.unit_cents
+
+
+class Receipt:
+    def __init__(self, discount_percent: int = 0) -> None:
+        if not _is_whole(discount_percent) or not 0 <= discount_percent <= 100:
+            raise ValueError(
+                "discount_percent must be a whole number between 0 and 100"
+            )
+        self._discount_percent = discount_percent
+        self._items: list[LineItem] = []
+
+    @property
+    def discount_percent(self) -> int:
+        return self._discount_percent
+
+    @property
+    def items(self) -> list[LineItem]:
+        return list(self._items)
+
+    def add(self, item: LineItem) -> None:
+        for index, existing in enumerate(self._items):
+            if existing.name == item.name and existing.unit_cents == item.unit_cents:
+                self._items[index] = replace(
+                    existing, quantity=existing.quantity + item.quantity
+                )
+                return
+        self._items.append(item)
+
+    @property
+    def subtotal_cents(self) -> int:
+        return sum(item.line_total_cents for item in self._items)
+
+    @property
+    def discount_cents(self) -> int:
+        # Round half up: amounts are non-negative, so adding half the
+        # divisor (50) before floor-division rounds .5 up.
+        return (self.subtotal_cents * self._discount_percent + 50) // 100
+
+    @property
+    def total_cents(self) -> int:
+        return self.subtotal_cents - self.discount_cents
+
+    def render(self, width: int = 40) -> str:
+        if isinstance(width, bool) or not isinstance(width, int) or width < 20:
+            raise ValueError("width must be a whole number of at least 20")
+
+        lines: list[str] = []
+        for item in self._items:
+            left = f"{item.quantity} x {item.name}"
+            lines.append(self._render_line(left, item.line_total_cents, width))
+        lines.append(self._render_line("Subtotal", self.subtotal_cents, width))
+        if self.discount_cents != 0:
+            lines.append(
+                self._render_line("Discount", self.discount_cents, width)
+            )
+        lines.append(self._render_line("Total", self.total_cents, width))
+        return "\n".join(lines)
+
+    @staticmethod
+    def _render_line(left: str, cents: int, width: int) -> str:
+        amount = _format_cents(cents)
+        # Reserve at least one space between the left text and the amount.
+        max_left = width - len(amount) - 1
+        if max_left < 1:
+            raise ValueError("width is too small to render the amount")
+        if len(left) > max_left:
+            if max_left >= 3:
+                left = left[: max_left - 3] + "..."
+            else:
+                left = left[:max_left]
+        return left.ljust(max_left) + " " + amount
+
+    def __repr__(self) -> str:
+        return (
+            f"Receipt(discount_percent={self._discount_percent}, "
+            f"items={self._items!r})"
+        )
