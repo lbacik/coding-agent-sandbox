@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 
 def to_cents(amount: float) -> int:
-    return round(amount * 100)
+    # Round half up (away from zero) on the decimal value the float prints
+    # as, rather than its binary representation or round()'s half-to-even.
+    cents = Decimal(str(amount)) * 100
+    return int(cents.to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def item_total(quantity: int, unit_price: float) -> float:
