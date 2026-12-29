@@ -144,6 +144,17 @@ def test_zero_total_meets_default_minimum() -> None:
     assert apply_coupon(0, make_coupon(), DAY_BEFORE_EXPIRY) == 0
 
 
+def test_negative_total_below_default_minimum_raises_not_applicable() -> None:
+    with pytest.raises(CouponNotApplicable):
+        apply_coupon(-1, make_coupon(), DAY_BEFORE_EXPIRY)
+
+
+@pytest.mark.parametrize("total_cents", [10.5, "100", True, None])
+def test_total_must_be_a_whole_number(total_cents: object) -> None:
+    with pytest.raises(ValueError, match="total_cents"):
+        apply_coupon(total_cents, make_coupon(), DAY_BEFORE_EXPIRY)  # type: ignore[arg-type]
+
+
 # --- Discount, rounding and cap --------------------------------------------
 
 

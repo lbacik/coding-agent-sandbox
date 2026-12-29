@@ -52,8 +52,8 @@ def apply_coupon(total_cents: int, coupon: Coupon, today: date) -> int:
     discount is rounded down to a whole cent and capped at
     ``max_discount_cents`` when a cap is set.
     """
-    if not _is_whole_number(total_cents) or total_cents < 0:
-        raise ValueError("total_cents must be a whole number of at least 0")
+    if not _is_whole_number(total_cents):
+        raise ValueError("total_cents must be a whole number")
     if not isinstance(today, date) or isinstance(today, datetime):
         raise ValueError("today must be a date")
     if today > coupon.expires_on:
