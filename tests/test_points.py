@@ -16,6 +16,19 @@ def test_member_earns_twice_as_many_points():
     assert points_for(1000, member=True) == 20
 
 
+@pytest.mark.parametrize(
+    ("total_cents", "member", "expected"),
+    [
+        (50000, False, 500),
+        (50100, False, 500),
+        (25000, True, 500),
+        (25100, True, 500),
+    ],
+)
+def test_one_purchase_never_earns_more_than_500_points(total_cents, member, expected):
+    assert points_for(total_cents, member=member) == expected
+
+
 def test_negative_total_is_refused():
     with pytest.raises(ValueError):
         points_for(-1)
