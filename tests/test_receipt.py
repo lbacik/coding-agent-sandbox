@@ -322,6 +322,20 @@ def test_render_truncates_only_the_name_preserving_quantity() -> None:
     assert len(rendered_lines[0]) == 25
 
 
+def test_render_truncates_name_to_ellipsis_when_only_three_characters_remain() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Apples", 1000, 10000))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert lines == [
+        "1000 x ... 100000.00",
+        "Subtotal   100000.00",
+        "Total      100000.00",
+    ]
+    assert all(len(line) == 20 for line in lines)
+
+
 def test_render_raises_when_width_cannot_fit_quantity_name_and_amount() -> None:
     receipt = Receipt()
     receipt.add(LineItem("Apple", 10000, 10000))

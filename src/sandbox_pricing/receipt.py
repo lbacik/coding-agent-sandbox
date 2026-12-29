@@ -106,10 +106,10 @@ class Receipt:
                 "width is too small to render the quantity and amount"
             )
         if len(name) > available:
-            # Only the name is truncated; keep at least one character
-            # of it before the ellipsis, otherwise fail explicitly
-            # rather than emit a misleading line.
-            if available < 4:
+            # Only the name is truncated; three characters suffice for
+            # the ellipsis alone, otherwise fail explicitly rather
+            # than emit a misleading line.
+            if available < 3:
                 raise ValueError(
                     "width is too small to render the quantity, name and amount"
                 )
