@@ -11,6 +11,12 @@ def _format_cents(cents: int) -> str:
     return f"{cents // 100}.{cents % 100:02d}"
 
 
+def _single_line(name: str) -> str:
+    # Render any embedded line break as a space so an item stays on
+    # one physical line; consecutive breaks become a single space.
+    return " ".join(part for part in name.splitlines() if part)
+
+
 @dataclass(frozen=True)
 class LineItem:
     name: str
@@ -76,8 +82,7 @@ class Receipt:
 
         lines: list[str] = []
         for item in self._items:
-            left = f"{item.quantity} x {item.name}"
-            lines.append(self._render_line(left, item.line_total_cents, width))
+            lines.append(self._render_item_line(item, width))
         lines.append(self._render_line("Subtotal", self.subtotal_cents, width))
         if self.discount_cents != 0:
             lines.append(
@@ -87,6 +92,32 @@ class Receipt:
         return "\n".join(lines)
 
     @staticmethod
+    def _render_item_line(item: LineItem, width: int) -> str:
+        amount = _format_cents(item.line_total_cents)
+        # Reserve at least one space between the left text and the amount.
+        max_left = width - len(amount) - 1
+        if max_left < 1:
+            raise ValueError("width is too small to render the amount")
+        prefix = f"{item.quantity} x "
+        name = _single_line(item.name)
+        available = max_left - len(prefix)
+        if available < 1:
+            raise ValueError(
+                "width is too small to render the quantity and amount"
+            )
+        if len(name) > available:
+            # Only the name is truncated; keep at least one character
+            # of it before the ellipsis, otherwise fail explicitly
+            # rather than emit a misleading line.
+            if available < 4:
+                raise ValueError(
+                    "width is too small to render the quantity, name and amount"
+                )
+            name = name[: available - 3] + "..."
+        left = prefix + name
+        return left.ljust(max_left) + " " + amount
+
+    @staticmethod
     def _render_line(left: str, cents: int, width: int) -> str:
         amount = _format_cents(cents)
         # Reserve at least one space between the left text and the amount.
@@ -94,10 +125,9 @@ class Receipt:
         if max_left < 1:
             raise ValueError("width is too small to render the amount")
         if len(left) > max_left:
-            if max_left >= 3:
-                left = left[: max_left - 3] + "..."
-            else:
-                left = left[:max_left]
+            # Labels such as "Subtotal" must be shown intact; fail
+            # explicitly rather than emit a truncated label.
+            raise ValueError("width is too small to render the label and amount")
         return left.ljust(max_left) + " " + amount
 
     def __repr__(self) -> str:

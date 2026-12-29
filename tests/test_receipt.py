@@ -290,9 +290,62 @@ def test_render_allows_width_20() -> None:
         assert len(line) == 20
 
 
-def test_every_line_is_exactly_width_even_with_large_amount_at_minimum_width() -> None:
+def test_render_replaces_line_breaks_in_name_with_space() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Apple\nBread", 1, 100))
+
+    rendered = receipt.render(width=20)
+
+    assert rendered.splitlines()[0] == "1 x Apple Bread 1.00"
+    assert len(rendered.splitlines()) == 3
+
+
+@pytest.mark.parametrize("name", ["Apple\rBread", "Apple\r\nBread"])
+def test_render_keeps_other_line_breaks_on_one_physical_line(name: str) -> None:
+    receipt = Receipt()
+    receipt.add(LineItem(name, 1, 100))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert len(lines) == 3
+    assert all(len(line) == 20 for line in lines)
+    assert lines[0].startswith("1 x Apple")
+
+
+def test_render_truncates_only_the_name_preserving_quantity() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Applesauce", 10000, 10000))
+
+    rendered_lines = receipt.render(width=25).splitlines()
+
+    assert rendered_lines[0] == "10000 x App... 1000000.00"
+    assert len(rendered_lines[0]) == 25
+
+
+def test_render_raises_when_width_cannot_fit_quantity_name_and_amount() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Apple", 10000, 10000))
+
+    with pytest.raises(ValueError):
+        receipt.render(width=20)
+
+
+def test_render_raises_when_width_cannot_fit_subtotal_label() -> None:
+    # The amount alone leaves only 7 characters at width 20, so the
+    # required "Subtotal" label cannot be shown intact. The one-letter
+    # name fits its item line, so this isolates the label branch.
+    receipt = Receipt()
+    receipt.add(LineItem("A", 1, 12345678901))
+
+    with pytest.raises(ValueError, match="label"):
+        receipt.render(width=20)
+
+
+def test_render_large_amount_at_sufficient_width_is_exactly_width() -> None:
     receipt = Receipt()
     receipt.add(LineItem("Apple", 1, 12345678901))
 
-    for line in receipt.render(width=20).splitlines():
-        assert len(line) == 20
+    lines = receipt.render(width=30).splitlines()
+
+    assert lines[0] == "1 x Apple         123456789.01"
+    assert all(len(line) == 30 for line in lines)
