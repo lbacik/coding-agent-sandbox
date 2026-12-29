@@ -323,6 +323,52 @@ def test_render_fits_name_whose_trailing_space_is_the_separator() -> None:
     ]
 
 
+def test_render_allows_fitting_name_and_amount_to_meet_at_width() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("A:", 10000, 10000))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert lines == [
+        "10000 x A:1000000.00",
+        "Subtotal  1000000.00",
+        "Total     1000000.00",
+    ]
+    assert all(len(line) == 20 for line in lines)
+
+
+def test_render_does_not_truncate_name_that_exactly_fits_without_separator() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Averylongnam", 1, 100))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert lines[0] == "1 x Averylongnam1.00"
+    assert len(lines[0]) == 20
+
+
+@pytest.mark.parametrize("name", ["A\u200cB", "A\u200dB"])
+def test_render_preserves_joiner_characters_in_fitting_name(name: str) -> None:
+    receipt = Receipt()
+    receipt.add(LineItem(name, 1, 100))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert lines[0].startswith(f"1 x {name}")
+    assert name in lines[0]
+    assert all(len(line) == 20 for line in lines)
+
+
+def test_render_truncates_padded_name_that_exceeds_available_space() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("Apple          ", 1, 100))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert lines[0] == "1 x Apple   ... 1.00"
+    assert len(lines[0]) == 20
+
+
 @pytest.mark.parametrize(
     "name",
     ["A\tB", "A\x00B", "A\x07B", "A\x08B", "A\x1bB", "A\x7fB", "A\u200bB"],

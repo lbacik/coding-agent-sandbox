@@ -18,9 +18,15 @@ def _single_line(name: str) -> str:
     # Replace tabs and other control or non-printing characters with
     # a space: printed as-is they expand to a different width (or
     # shift the line), so padding counted in characters would no
-    # longer align the amounts on a real terminal.
+    # longer align the amounts on a real terminal. The exception is
+    # U+200C (zero-width non-joiner) and U+200D (zero-width joiner):
+    # Python reports them as non-printing, but they are meaningful
+    # parts of ordinary names and emoji sequences, and they neither
+    # break the line nor expand on a terminal.
     return "".join(
-        char if char == " " or char.isprintable() else " "
+        char
+        if char == " " or char in "\u200c\u200d" or char.isprintable()
+        else " "
         for char in single_line
     )
 
@@ -107,28 +113,40 @@ class Receipt:
         if max_left < 1:
             raise ValueError("width is too small to render the amount")
         prefix = f"{item.quantity} x "
-        # Trailing whitespace in the name is indistinguishable from
-        # the padding/separator before the amount, so drop it and let
-        # the usual separator space serve instead of reserving an
-        # extra one (which would needlessly truncate or fail a name
-        # that in fact fits, e.g. "AB " at width 20).
-        name = _single_line(item.name).rstrip()
+        # Keep the name as supplied (after _single_line): trailing
+        # whitespace counts when deciding whether the name fits, so a
+        # padded name that exceeds the available space is truncated
+        # with "..." instead of silently losing its padding. A
+        # trailing space may itself serve as the separator before
+        # the amount (e.g. "AB " at width 20).
+        name = _single_line(item.name)
         available = max_left - len(prefix)
-        if available < 1:
+        # Space for the name if its last character meets the amount
+        # with no separator space in between.
+        available_without_separator = available + 1
+        if available_without_separator < 1:
             raise ValueError(
                 "width is too small to render the quantity and amount"
             )
-        if len(name) > available:
-            # Only the name is truncated; three characters suffice for
-            # the ellipsis alone, otherwise fail explicitly rather
-            # than emit a misleading line.
-            if available < 3:
-                raise ValueError(
-                    "width is too small to render the quantity, name and amount"
-                )
-            name = name[: available - 3] + "..."
-        left = prefix + name
-        return left.ljust(max_left) + " " + amount
+        if len(name) <= available:
+            left = prefix + name
+            return left.ljust(max_left) + " " + amount
+        if len(name) <= available_without_separator:
+            # The name fits exactly only by meeting the amount.
+            return prefix + name + amount
+        # Only the name is truncated; three characters suffice for
+        # the ellipsis alone, otherwise fail explicitly rather than
+        # emit a misleading line. Prefer truncating with the usual
+        # separator space; meet the amount only when that is the
+        # sole way to show the ellipsis.
+        if available >= 3:
+            truncated = name[: available - 3] + "..."
+            return (prefix + truncated).ljust(max_left) + " " + amount
+        if available_without_separator >= 3:
+            return prefix + "..." + amount
+        raise ValueError(
+            "width is too small to render the quantity, name and amount"
+        )
 
     @staticmethod
     def _render_line(left: str, cents: int, width: int) -> str:
