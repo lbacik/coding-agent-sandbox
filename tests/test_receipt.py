@@ -269,6 +269,23 @@ def test_render_truncates_name_that_does_not_fit_and_ends_with_ellipsis() -> Non
     assert len(rendered_lines[0]) == 20
 
 
+def test_render_keeps_separator_between_name_and_amount_at_width() -> None:
+    # Regression: these two items used to render the same first line,
+    # "1 x ABCDEFGHIJK11.00", because the name met the amount with no
+    # separator.
+    first = Receipt()
+    first.add(LineItem("ABCDEFGHIJK1", 1, 100))
+    second = Receipt()
+    second.add(LineItem("ABCDEFGHIJK", 1, 1100))
+
+    first_line = first.render(width=20).splitlines()[0]
+    second_line = second.render(width=20).splitlines()[0]
+
+    assert first_line == "1 x ABCDEFGH... 1.00"
+    assert second_line == "1 x ABCDEFG... 11.00"
+    assert first_line != second_line
+
+
 def test_render_does_not_truncate_name_that_fits() -> None:
     receipt = Receipt()
     receipt.add(LineItem("Pear", 1, 100))
@@ -323,27 +340,23 @@ def test_render_fits_name_whose_trailing_space_is_the_separator() -> None:
     ]
 
 
-def test_render_allows_fitting_name_and_amount_to_meet_at_width() -> None:
+def test_render_raises_when_name_only_fits_by_meeting_the_amount() -> None:
+    # Only one character is available for the name once the separator
+    # space is reserved, and that cannot hold the ellipsis either.
     receipt = Receipt()
     receipt.add(LineItem("A:", 10000, 10000))
 
-    lines = receipt.render(width=20).splitlines()
-
-    assert lines == [
-        "10000 x A:1000000.00",
-        "Subtotal  1000000.00",
-        "Total     1000000.00",
-    ]
-    assert all(len(line) == 20 for line in lines)
+    with pytest.raises(ValueError):
+        receipt.render(width=20)
 
 
-def test_render_does_not_truncate_name_that_exactly_fits_without_separator() -> None:
+def test_render_truncates_name_that_only_fits_without_separator() -> None:
     receipt = Receipt()
     receipt.add(LineItem("Averylongnam", 1, 100))
 
     lines = receipt.render(width=20).splitlines()
 
-    assert lines[0] == "1 x Averylongnam1.00"
+    assert lines[0] == "1 x Averylon... 1.00"
     assert len(lines[0]) == 20
 
 

@@ -116,34 +116,33 @@ class Receipt:
         # Keep the name as supplied (after _single_line): trailing
         # whitespace counts when deciding whether the name fits, so a
         # padded name that exceeds the available space is truncated
-        # with "..." instead of silently losing its padding. A
-        # trailing space may itself serve as the separator before
-        # the amount (e.g. "AB " at width 20).
+        # with "..." instead of silently losing its padding. A name
+        # ending in a space may use that space as the separator
+        # before the amount (e.g. "AB " at width 20): the amount
+        # still does not meet a name character. Any other name must
+        # leave the reserved separator space below, otherwise it
+        # could merge visually with the amount (e.g. "ABCDEFGHIJK1"
+        # at 1.00 and "ABCDEFGHIJK" at 11.00 would both render as
+        # "...ABCDEFGHIJK11.00").
         name = _single_line(item.name)
         available = max_left - len(prefix)
-        # Space for the name if its last character meets the amount
-        # with no separator space in between.
-        available_without_separator = available + 1
-        if available_without_separator < 1:
+        if available < 1:
             raise ValueError(
                 "width is too small to render the quantity and amount"
             )
         if len(name) <= available:
             left = prefix + name
             return left.ljust(max_left) + " " + amount
-        if len(name) <= available_without_separator:
-            # The name fits exactly only by meeting the amount.
+        if len(name) == available + 1 and name.endswith(" "):
+            # The trailing space is the separator before the amount.
             return prefix + name + amount
         # Only the name is truncated; three characters suffice for
         # the ellipsis alone, otherwise fail explicitly rather than
-        # emit a misleading line. Prefer truncating with the usual
-        # separator space; meet the amount only when that is the
-        # sole way to show the ellipsis.
+        # emit a misleading line. The ellipsis keeps the reserved
+        # separator space before the amount, like _render_line.
         if available >= 3:
             truncated = name[: available - 3] + "..."
             return (prefix + truncated).ljust(max_left) + " " + amount
-        if available_without_separator >= 3:
-            return prefix + "..." + amount
         raise ValueError(
             "width is too small to render the quantity, name and amount"
         )
