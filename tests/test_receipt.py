@@ -312,6 +312,33 @@ def test_render_keeps_other_line_breaks_on_one_physical_line(name: str) -> None:
     assert lines[0].startswith("1 x Apple")
 
 
+def test_render_fits_name_whose_trailing_space_is_the_separator() -> None:
+    receipt = Receipt()
+    receipt.add(LineItem("AB ", 10000, 1000))
+
+    assert receipt.render(width=20).splitlines() == [
+        "10000 x AB 100000.00",
+        "Subtotal   100000.00",
+        "Total      100000.00",
+    ]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["A\tB", "A\x00B", "A\x07B", "A\x08B", "A\x1bB", "A\x7fB", "A\u200bB"],
+)
+def test_render_replaces_tabs_and_controls_in_name_with_space(name: str) -> None:
+    receipt = Receipt()
+    receipt.add(LineItem(name, 1, 100))
+
+    lines = receipt.render(width=20).splitlines()
+
+    assert len(lines) == 3
+    assert all(len(line) == 20 for line in lines)
+    assert lines[0] == "1 x A B         1.00"
+    assert all(char.isprintable() or char == " " for line in lines for char in line)
+
+
 def test_render_truncates_only_the_name_preserving_quantity() -> None:
     receipt = Receipt()
     receipt.add(LineItem("Applesauce", 10000, 10000))

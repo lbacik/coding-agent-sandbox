@@ -14,7 +14,15 @@ def _format_cents(cents: int) -> str:
 def _single_line(name: str) -> str:
     # Render any embedded line break as a space so an item stays on
     # one physical line; consecutive breaks become a single space.
-    return " ".join(part for part in name.splitlines() if part)
+    single_line = " ".join(part for part in name.splitlines() if part)
+    # Replace tabs and other control or non-printing characters with
+    # a space: printed as-is they expand to a different width (or
+    # shift the line), so padding counted in characters would no
+    # longer align the amounts on a real terminal.
+    return "".join(
+        char if char == " " or char.isprintable() else " "
+        for char in single_line
+    )
 
 
 @dataclass(frozen=True)
@@ -99,7 +107,12 @@ class Receipt:
         if max_left < 1:
             raise ValueError("width is too small to render the amount")
         prefix = f"{item.quantity} x "
-        name = _single_line(item.name)
+        # Trailing whitespace in the name is indistinguishable from
+        # the padding/separator before the amount, so drop it and let
+        # the usual separator space serve instead of reserving an
+        # extra one (which would needlessly truncate or fail a name
+        # that in fact fits, e.g. "AB " at width 20).
+        name = _single_line(item.name).rstrip()
         available = max_left - len(prefix)
         if available < 1:
             raise ValueError(
