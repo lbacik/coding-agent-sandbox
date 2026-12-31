@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sandbox_pricing.pricing import item_total, to_cents
+import pytest
+
+from sandbox_pricing.pricing import item_total, lowest_price, to_cents
 
 
 def test_to_cents_rounds_to_nearest_cent() -> None:
@@ -17,6 +19,15 @@ def test_to_cents_rounds_half_up_at_eighth_dollar() -> None:
 
 def test_to_cents_rounds_half_away_from_zero_for_negative_amounts() -> None:
     assert to_cents(-1.005) == -101
+
+
+def test_lowest_price_returns_smallest_price() -> None:
+    assert lowest_price([3.5, 1.25, 2.0]) == 1.25
+
+
+def test_lowest_price_rejects_empty_prices() -> None:
+    with pytest.raises(ValueError, match="prices"):
+        lowest_price([])
 
 
 def test_item_total_multiplies_quantity_by_unit_price() -> None:
