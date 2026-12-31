@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from sandbox_pricing.pricing import item_total, to_cents
 
 
@@ -25,3 +27,16 @@ def test_item_total_multiplies_quantity_by_unit_price() -> None:
 
 def test_item_total_rounds_to_two_decimals() -> None:
     assert item_total(3, 0.1) == 0.3
+
+
+def test_highest_price_returns_largest_price() -> None:
+    from sandbox_pricing.pricing import highest_price
+
+    assert highest_price([3.5, 1.25, 2.0]) == 3.5
+
+
+def test_highest_price_rejects_empty_prices() -> None:
+    from sandbox_pricing.pricing import highest_price
+
+    with pytest.raises(ValueError, match="prices"):
+        highest_price([])

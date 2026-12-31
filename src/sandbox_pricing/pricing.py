@@ -3,6 +3,12 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 
+def highest_price(prices: list[float]) -> float:
+    if not prices:
+        raise ValueError("prices must not be empty")
+    return max(prices)
+
+
 def to_cents(amount: float) -> int:
     # Round half up (away from zero) on the decimal value the float prints
     # as, rather than its binary representation or round()'s half-to-even.
