@@ -14,6 +14,12 @@ def item_total(quantity: int, unit_price: float) -> float:
     return round(quantity * unit_price, 2)
 
 
+def price_spread(prices: list[float]) -> float:
+    if not prices:
+        raise ValueError("prices must not be empty")
+    return max(prices) - min(prices)
+
+
 def receipt_total(lines: list[float], discount_percent: int = 0) -> float:
     if (
         isinstance(discount_percent, bool)
