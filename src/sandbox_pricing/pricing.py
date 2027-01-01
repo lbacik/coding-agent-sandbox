@@ -14,6 +14,10 @@ def item_total(quantity: int, unit_price: float) -> float:
     return round(quantity * unit_price, 2)
 
 
+def count_above(prices: list[float], threshold: float) -> int:
+    return sum(price > threshold for price in prices)
+
+
 def receipt_total(lines: list[float], discount_percent: int = 0) -> float:
     if (
         isinstance(discount_percent, bool)
